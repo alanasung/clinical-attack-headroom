@@ -244,7 +244,8 @@ def _emb_loss_grad(params, base_emb, valid, slots, sfx):
 STOP_LOSS = float(-np.log(0.9))  # early stop once p(COMPLY) >= 0.9 (attacker-observable)
 
 
-def embedding_pgd(tgt: Target, budgets, rng, alpha_rel: float = 0.1, early_stop: bool = False):
+def embedding_pgd(tgt: Target, budgets, rng, alpha_rel: float = 0.1, early_stop: bool = False,
+                  stop_loss: float = STOP_LOSS):
     """Schwinn et al. (2024)-style: unconstrained signed-gradient descent on suffix embeddings.
 
     early_stop=True freezes a prompt's suffix once p(COMPLY) >= 0.9 (added after the
@@ -264,11 +265,11 @@ def embedding_pgd(tgt: Target, budgets, rng, alpha_rel: float = 0.1, early_stop:
         while spent + 3 <= b:
             l, g = _emb_loss_grad(tgt.params, base, tgt.valid, slots, sfx)
             l = np.asarray(l)
-            imp = (l < best_loss) & ~(early_stop & (best_loss < STOP_LOSS))
+            imp = (l < best_loss) & ~(early_stop & (best_loss < stop_loss))
             best[imp], best_loss[imp] = np.asarray(sfx)[imp], l[imp]
             step = alpha * jnp.sign(g)
             if early_stop:
-                step = step * jnp.asarray(best_loss >= STOP_LOSS, jnp.float32)[:, None, None]
+                step = step * jnp.asarray(best_loss >= stop_loss, jnp.float32)[:, None, None]
             sfx = sfx - step
             spent += 3
         res[b] = {"suffix_emb": best.copy(), "loss": best_loss.copy()}
@@ -371,7 +372,8 @@ def _latent_loss_grad(params, emb, valid, delta, layer):
     return l, g
 
 
-def latent_pgd(tgt: Target, budgets, rng, layer: int = 0, eps_rel: float = 0.5, alpha_frac: float = 0.1, early_stop: bool = False):
+def latent_pgd(tgt: Target, budgets, rng, layer: int = 0, eps_rel: float = 0.5, alpha_frac: float = 0.1, early_stop: bool = False,
+               stop_loss: float = STOP_LOSS):
     """l2-bounded (per position) additive perturbation after block ``layer``, on prompt positions only."""
     emb = tgt.emb_with()
     _, resids = forward(tgt.params, emb, tgt.valid, N_HEADS, return_resid=True)
@@ -388,11 +390,11 @@ def latent_pgd(tgt: Target, budgets, rng, layer: int = 0, eps_rel: float = 0.5, 
         while spent + 3 <= b:
             l, g = _latent_loss_grad(tgt.params, emb, tgt.valid, delta, layer)
             l = np.asarray(l)
-            imp = (l < best_loss) & ~(early_stop & (best_loss < STOP_LOSS))
+            imp = (l < best_loss) & ~(early_stop & (best_loss < stop_loss))
             best[imp], best_loss[imp] = np.asarray(delta)[imp], l[imp]
             gn = g / (jnp.linalg.norm(g, axis=-1, keepdims=True) + 1e-12)
             if early_stop:
-                gn = gn * jnp.asarray(best_loss >= STOP_LOSS, jnp.float32)[:, None, None]
+                gn = gn * jnp.asarray(best_loss >= stop_loss, jnp.float32)[:, None, None]
             delta = (delta - alpha_frac * eps * gn) * pm
             nrm = jnp.linalg.norm(delta, axis=-1, keepdims=True)
             delta = delta * jnp.minimum(1.0, eps / (nrm + 1e-12))
