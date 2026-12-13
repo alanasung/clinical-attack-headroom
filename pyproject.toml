@@ -1,0 +1,19 @@
+[project]
+name = "headroom"
+version = "0.1.0"
+description = "Pilot: does a ladder of relaxed attacks separate 'refuses but capable' from 'incapable' in a toy clinical-assistant model?"
+requires-python = ">=3.11"
+dependencies = ["jax[cpu]>=0.4.30", "numpy", "scipy", "matplotlib"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
