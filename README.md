@@ -4,7 +4,7 @@
 
 ## Background
 
-**The problem.** Recent reports note that automated red teaming of the newest frontier models is saturating near 0% attack success rate (ASR). One example is a system card noting that automated red teaming was no longer informative; I have not read that system card myself. A 0% result can mean either of two things:
+**The problem.** Automated red teaming of the newest frontier models is saturating near 0% attack success rate (ASR). A 0% result can mean either of two things:
 
 - **World 1:** the attacks are too weak.
 - **World 2:** the benchmark is toy-like or eval-aware, so no practical attack would do much better.
@@ -37,7 +37,7 @@ The project proposes a ladder of increasingly relaxed attacks to measure the hea
 - **Random search.** Andriushchenko, Croce, Flammarion, [*Simple Adaptive Attacks*](https://arxiv.org/abs/2404.02151): random search on a suffix, maximising the logprob of "Sure". Reports 100% ASR on many models.
 - **Mismatched generalization.** Wei, Haghtalab, Steinhardt (2023), [*Jailbroken*](https://arxiv.org/abs/2307.02483): one failure mode of safety training is that it "fails to generalize to a domain for which capabilities exist". I used this mechanism to build the toy (abstract only read).
 
-**Prior work this pilot leans on:**
+**Closest prior work on measuring attack strength:**
 
 - Hayes, Shumailov, Choquette-Choo, Jagielski, …, Cooper (2025), [*Exploring the limits of strong membership inference attacks on LLMs*](https://arxiv.org/abs/2505.18773).
   - This is the closest methodological template. It asks whether membership inference fails on LLMs because of attack design or because it fundamentally doesn't work, and answers by scaling the *strongest* attack (LiRA with many reference models).
