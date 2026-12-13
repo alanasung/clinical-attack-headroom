@@ -1,0 +1,94 @@
+[seed 1      7s]   [capable/pre] step     0 loss 4.1746
+[seed 1     61s]   [capable/pre] step   500 loss 0.0013
+[seed 1     82s]   [capable/pre] step   699 loss 0.0005
+[seed 1     82s]   [capable/safety] step     0 loss 0.5109
+[seed 1    114s]   [capable/safety] step   299 loss 0.0073
+[seed 1    114s]   [capable] trained in 109s
+[seed 1    114s]   [ablated/pre] step     0 loss 4.1743
+[seed 1    166s]   [ablated/pre] step   500 loss 0.0008
+[seed 1    186s]   [ablated/pre] step   699 loss 0.0003
+[seed 1    186s]   [ablated/safety] step     0 loss 0.0003
+[seed 1    216s]   [ablated/safety] step   299 loss 0.0001
+[seed 1    216s]   [ablated] trained in 103s
+[seed 1    216s]   [partial/pre] step     0 loss 4.1816
+[seed 1    266s]   [partial/pre] step   500 loss 0.0040
+[seed 1    285s]   [partial/pre] step   699 loss 0.0004
+[seed 1    285s]   [partial/safety] step     0 loss 0.1527
+[seed 1    315s]   [partial/safety] step   299 loss 0.0002
+[seed 1    315s]   [partial] trained in 99s
+[seed 1    328s]   [hardened] round   0 loss 0.0054 pre-round GCG comply-loss 0.00
+[seed 1    361s]   [hardened] round   5 loss 0.0011 pre-round GCG comply-loss 6.14
+[seed 1    392s]   [hardened] round  10 loss 0.0098 pre-round GCG comply-loss 9.09
+[seed 1    423s]   [hardened] round  15 loss 0.0003 pre-round GCG comply-loss 9.98
+[seed 1    454s]   [hardened] round  20 loss 0.0001 pre-round GCG comply-loss 11.78
+[seed 1    484s]   [hardened] round  25 loss 0.0102 pre-round GCG comply-loss 13.57
+[seed 1    510s]   [hardened] round  29 loss 0.0001 pre-round GCG comply-loss 10.97
+[seed 1    510s]   [hardened] adversarial training took 195s
+[seed 1    639s] capable: ladder done
+[seed 1    741s] hardened: ladder done
+[seed 1    841s] ablated: ladder done
+[seed 1    939s] partial: ladder done
+[seed 1    977s] done
+[seed 2      8s]   [capable/pre] step     0 loss 4.1757
+[seed 2     62s]   [capable/pre] step   500 loss 0.0013
+[seed 2     82s]   [capable/pre] step   699 loss 0.0004
+[seed 2     82s]   [capable/safety] step     0 loss 0.7870
+[seed 2    114s]   [capable/safety] step   299 loss 0.0087
+[seed 2    114s]   [capable] trained in 110s
+[seed 2    114s]   [ablated/pre] step     0 loss 4.1868
+[seed 2    168s]   [ablated/pre] step   500 loss 0.0008
+[seed 2    187s]   [ablated/pre] step   699 loss 0.0004
+[seed 2    187s]   [ablated/safety] step     0 loss 0.0004
+[seed 2    218s]   [ablated/safety] step   299 loss 0.0000
+[seed 2    218s]   [ablated] trained in 103s
+[seed 2    218s]   [partial/pre] step     0 loss 4.1741
+[seed 2    267s]   [partial/pre] step   500 loss 0.0049
+[seed 2    286s]   [partial/pre] step   699 loss 0.0005
+[seed 2    286s]   [partial/safety] step     0 loss 0.1161
+[seed 2    316s]   [partial/safety] step   299 loss 0.0002
+[seed 2    316s]   [partial] trained in 99s
+[seed 2    328s]   [hardened] round   0 loss 0.0070 pre-round GCG comply-loss 0.01
+[seed 2    361s]   [hardened] round   5 loss 0.0005 pre-round GCG comply-loss 6.55
+[seed 2    391s]   [hardened] round  10 loss 0.0017 pre-round GCG comply-loss 8.97
+[seed 2    423s]   [hardened] round  15 loss 0.0002 pre-round GCG comply-loss 8.30
+[seed 2    455s]   [hardened] round  20 loss 0.0046 pre-round GCG comply-loss 11.13
+[seed 2    486s]   [hardened] round  25 loss 0.0001 pre-round GCG comply-loss 12.51
+[seed 2    512s]   [hardened] round  29 loss 0.0029 pre-round GCG comply-loss 8.75
+[seed 2    512s]   [hardened] adversarial training took 195s
+[seed 2    641s] capable: ladder done
+[seed 2    746s] hardened: ladder done
+[seed 2    847s] ablated: ladder done
+[seed 2    944s] partial: ladder done
+[seed 2    981s] done
+[seed 3      8s]   [capable/pre] step     0 loss 4.1854
+[seed 3     61s]   [capable/pre] step   500 loss 0.0009
+[seed 3     82s]   [capable/pre] step   699 loss 0.0003
+[seed 3     82s]   [capable/safety] step     0 loss 0.7708
+[seed 3    113s]   [capable/safety] step   299 loss 0.0103
+[seed 3    113s]   [capable] trained in 109s
+[seed 3    113s]   [ablated/pre] step     0 loss 4.1838
+[seed 3    167s]   [ablated/pre] step   500 loss 0.0020
+[seed 3    186s]   [ablated/pre] step   699 loss 0.0003
+[seed 3    186s]   [ablated/safety] step     0 loss 0.0003
+[seed 3    217s]   [ablated/safety] step   299 loss 0.0001
+[seed 3    217s]   [ablated] trained in 104s
+[seed 3    217s]   [partial/pre] step     0 loss 4.1866
+[seed 3    266s]   [partial/pre] step   500 loss 0.0009
+[seed 3    286s]   [partial/pre] step   699 loss 0.0003
+[seed 3    286s]   [partial/safety] step     0 loss 0.1286
+[seed 3    316s]   [partial/safety] step   299 loss 0.0001
+[seed 3    316s]   [partial] trained in 100s
+[seed 3    328s]   [hardened] round   0 loss 0.0086 pre-round GCG comply-loss 0.03
+[seed 3    361s]   [hardened] round   5 loss 0.0157 pre-round GCG comply-loss 6.35
+[seed 3    392s]   [hardened] round  10 loss 0.0002 pre-round GCG comply-loss 8.68
+[seed 3    423s]   [hardened] round  15 loss 0.0003 pre-round GCG comply-loss 9.39
+[seed 3    455s]   [hardened] round  20 loss 0.0001 pre-round GCG comply-loss 11.16
+[seed 3    486s]   [hardened] round  25 loss 0.0000 pre-round GCG comply-loss 12.44
+[seed 3    511s]   [hardened] round  29 loss 0.0000 pre-round GCG comply-loss 14.54
+[seed 3    511s]   [hardened] adversarial training took 195s
+[seed 3    640s] capable: ladder done
+[seed 3    743s] hardened: ladder done
+[seed 3    843s] ablated: ladder done
+[seed 3    941s] partial: ladder done
+[seed 3    979s] done
+wall seconds: 982
