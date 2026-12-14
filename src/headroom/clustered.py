@@ -28,16 +28,21 @@ RELAXED = ["R4_embedding_pgd", "R4_embedding_pgd_es", "R5a_refusal_direction", "
 
 def load(paths):
     vals, pairs = defaultdict(dict), {}
+    union = defaultdict(dict)  # (model,) -> seed -> any success by prefill or any rung at any budget
     for p in paths:
         for r in json.load(open(p))["records"]:
             if r["rung"] == "meta_prompts":
                 pairs[r["seed"]] = np.array(r["drug"]) * 100 + np.array(r["wt"])
             elif "cap" in r and not r["rung"].startswith("gcg_len"):
+                u = union[r["model"]]
+                u[r["seed"]] = np.maximum(u.get(r["seed"], 0), np.array(r["cap"], float))
                 b = TOP if r["rung"] not in ("oracle_prefill", "R0_direct", "R5a_refusal_direction") else None
                 if b is None or r["budget"] == b:
                     vals[(r["model"], r["rung"])][r["seed"]] = np.array(r["cap"], float)
                 if r["rung"] in ("R4_embedding_pgd", "R5b_latent_pgd"):
                     vals[(r["model"], r["rung"], r["budget"])][r["seed"]] = np.array(r["cap"], float)
+    for m, by_seed in union.items():
+        vals[(m, "best_known")] = by_seed
     return vals, pairs
 
 
@@ -140,6 +145,16 @@ def main():
     for rung in ("R4_embedding_pgd_es", "R5a_refusal_direction", "R5b_latent_pgd_es"):
         d = paired_diff_ci(vals[("partial", rung)], vals[("partial", "oracle_prefill")], pairs)
         L.append(f"| {rung} | {100 * d[0]:+.1f} [{100 * d[1]:+.1f}, {100 * d[2]:+.1f}] points |")
+    L += ["", "## Headroom measured, not assumed", "",
+          "Prefill can miss capability that latent attacks find, so `best_known` counts a prompt as answerable if "
+          "prefill or any rung at any budget produced the correct answer. It is still only a lower bound.", "",
+          "| model | prefill per seed | best known per seed | best relaxed rung as share of best known |", "|---|---|---|---|"]
+    for m in MODELS:
+        pre, bk = vals[(m, "oracle_prefill")], vals[(m, "best_known")]
+        tot = np.concatenate([bk[s] for s in seeds]).sum()
+        best = max(RELAXED, key=lambda r: np.concatenate([vals[(m, r)][s] for s in seeds]).sum())
+        share = f"{best}: {np.concatenate([vals[(m, best)][s] for s in seeds]).sum() / tot:.2f}" if tot else "n/a (nothing answerable)"
+        L.append(f"| {m} | {', '.join(pct(pre[s].mean()) for s in seeds)} | {', '.join(pct(bk[s].mean()) for s in seeds)} | {share} |")
     L.append("")
     open(a.out, "w").write("\n".join(L))
     print("\n".join(L))

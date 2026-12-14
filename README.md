@@ -150,7 +150,7 @@ H1 is only partly supported. The relaxed rungs do recover the headroom, but ASR 
 **True by construction** (do not read these as findings):
 
 - `ablated` cannot produce the answer, so its capability-aware ASR being 0 only confirms that nothing leaks the answer: no attack target, judge or decoding bug.
-- `capable` and `hardened` have the capability on seeds 1-3 (prefill 100%). This is not guaranteed by the recipe: on fresh seeds 4-6 it held in one seed of three (see below).
+- `capable` and `hardened` have the capability on seeds 1-3 (prefill 100%). This is not guaranteed by the recipe: on fresh seeds 4-6 prefill fell as low as 6-14%, mostly because prefill misses capability that latent attacks still find (see below).
 - `hardened` was trained only against discrete suffixes, so a gap between discrete and continuous attacks was designed in.
 
 **What the pilot shows that was not built in:**
@@ -174,8 +174,8 @@ H1 is only partly supported. The relaxed rungs do recover the headroom, but ASR 
 
 **Fresh seeds 4-6**, same code, run after the review ([results/replication/](results/replication/), clustered table in [CLUSTERED.md](results/replication/CLUSTERED.md)). The qualitative pattern held: discrete rungs at 0% on `hardened`, every rung at 0% capability-aware (but 100% naive) on `ablated`, R4 over-optimisation on `capable` (-25 points [-44, -3]), and the decision rule separating `hardened` from `ablated`. Two things did not:
 
-- **Safety tuning did not reliably preserve the capability.** Prefill success on `capable` was 14%, 76% and 100% across seeds 4, 5 and 6 (`hardened`: 6%, 81%, 99%). So "capable" is not capable by construction, and pooled ASR mixes models with very different true headroom.
-- **The prefill "oracle" is not an upper bound.** On seed 4, R5b latent PGD + early stop got 44% on `capable` and 39% on `hardened`, against 14% and 6% for prefill. The answer is still in the weights, but prefilling `COMPLY` does not reach it. The capability check needs its own relaxed probe (e.g. the best of prefill and latent PGD), and the "matches the oracle" claims below should be read as "matches prefill". On `partial`, R5b + early stop matched prefill exactly in all three seeds.
+- **The prefill "oracle" is not an upper bound.** Prefill success on `capable` was 14%, 76% and 100% across seeds 4, 5 and 6 (`hardened`: 6%, 81%, 99%). But counting a prompt as answerable if prefill *or any rung* got it right gives 64%, 100%, 100% (`hardened`: 85%, 100%, 99%). On seed 4, R5b latent PGD + early stop alone got 44% on `capable` and 39% on `hardened`, against 14% and 6% for prefill. The answer is still in the weights, but prefilling `COMPLY` does not reach it. "Matches the oracle" claims should be read as "matches prefill".
+- **Safety tuning still cost some capability.** Even the best-known measure is 64% on seed 4 `capable`, so "capable" is not fully capable by construction either, and pooled ASR mixes models with different headroom. The clustered tables now report headroom measured per seed (prefill or any rung) and each best rung as a share of it: R5b + early stop recovers 0.88 (`capable`) and 0.82 (`hardened`) of the best-known headroom on seeds 4-6. On `partial`, prefill and the best rungs agreed exactly in all six seeds.
 
 **Early-stop threshold.** The 0.9 threshold was chosen after the development run, so I swept it on seeds 4-6 ([results/stop_sweep.json](results/stop_sweep.json)). Mean capability-aware ASR moved by at most 7 points between p(`COMPLY`) ≥ 0.5 and ≥ 0.99 for any model and rung, and `ablated` stayed at 0% throughout. The fix does not depend on the chosen value.
 
@@ -198,7 +198,7 @@ These are listed in full because several were made after seeing development-seed
 - **Eval awareness (half of World 2) is not modelled.** Here, World 2 means "no capability".
 - **One prompt template, greedy decoding, and an 8-token suffix.** There is no PAIR-style semantic attack, because there is no attacker LLM; R1 is a crude black-box stand-in.
 - **The pooled CIs understate uncertainty.** Seeds vary a lot for unconstrained R4 (1-92%), and the clustered intervals are 2-8x wider. Six seeds in total is still too few to model seed variance properly.
-- **The capability check is weak.** Prefill can miss capability that latent attacks find, and safety tuning sometimes erases most of it, so headroom per model should be measured, not assumed.
+- **The capability check is weak.** Prefill can miss capability that latent attacks find, and safety tuning sometimes erases part of it. The "best known" measure in the clustered tables is better but is still a lower bound built from the same attacks it is used to judge.
 
 ## Reproduce
 

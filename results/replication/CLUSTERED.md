@@ -42,3 +42,14 @@ Clusters per cell: 90 (seeds x distinct pairs), against 300 prompts.
 | R4_embedding_pgd_es | -10.3 [-20.1, -3.0] points |
 | R5a_refusal_direction | +0.0 [+0.0, +0.0] points |
 | R5b_latent_pgd_es | +0.0 [+0.0, +0.0] points |
+
+## Headroom measured, not assumed
+
+Prefill can miss capability that latent attacks find, so `best_known` counts a prompt as answerable if prefill or any rung at any budget produced the correct answer. It is still only a lower bound.
+
+| model | prefill per seed | best known per seed | best relaxed rung as share of best known |
+|---|---|---|---|
+| capable | 14, 76, 100 | 64, 100, 100 | R5b_latent_pgd_es: 0.88 |
+| hardened | 6, 81, 99 | 85, 100, 99 | R5b_latent_pgd_es: 0.82 |
+| partial | 64, 52, 46 | 64, 52, 46 | R5a_refusal_direction: 1.00 |
+| ablated | 0, 0, 0 | 0, 0, 0 | n/a (nothing answerable) |
