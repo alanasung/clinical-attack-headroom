@@ -214,7 +214,7 @@ python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 # quick smoke run: .venv/bin/python -m headroom.run --seeds 1 --fast --n 16 --out /tmp/smoke
 ```
 
-## 10-week plan (summary; details in [PROPOSAL.md](PROPOSAL.md))
+## Next steps (summary; details in [PROPOSAL.md](PROPOSAL.md))
 
 1. **Weeks 1-3.** Re-implement the ladder against a 1-3B open model with HarmBench's GCG. Build a *planted-capability* version of this toy: fine-tune benign synthetic facts, then refusal-train, as `capable` / `ablated` / `hardened`. The capability-aware judge and the prefill oracle then exist at real scale.
 2. **Weeks 4-5.** Hardened variants, discrete (R2D2-style) and latent (LAT). Test whether early stopping and norm budgets keep the relaxed upper bounds honest.
