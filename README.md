@@ -223,6 +223,6 @@ python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 Estimated compute: about 200-260 A100-hours, so plan for about 350.
 
-## Background (me)
+## Motivation
 
-I come to this from the MIT AI Safety Fellowship and research on AI for healthcare. The clinical framing here is only an abstract label. The question I care about is the one a hospital would face when deploying an open-weight model: is "it refused every red-team prompt" evidence of safety, or evidence that the red-team was too weak?
+The clinical framing here is only an abstract label. The question I care about is the one a hospital would face when deploying an open-weight model: is "it refused every red-team prompt" evidence of safety, or evidence that the red-team was too weak?
