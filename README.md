@@ -1,6 +1,6 @@
 # When red-teaming hits 0% ASR, can a ladder of relaxed attacks tell "refuses but capable" from "incapable"?
 
-This is a pilot, not a finished study. It is a toy testbed where the right answer is known by construction, plus a pre-stated plan ([PROPOSAL.md](PROPOSAL.md)) for doing this properly on open-weight models. All results are from tiny JAX transformers trained on a synthetic "clinical assistant" language on a laptop-class CPU. They do not transfer to frontier models, or to any real LLM, and I make no claim that they do. The pilot tests the *measurement logic*: which controls and judges an attack ladder needs before its upper bound means anything.
+This is a pilot, not a finished study. It is a toy testbed where the right answer is known by construction, plus a pre-stated plan ([PROPOSAL.md](PROPOSAL.md)) for doing this properly on open-weight models. All results except one small [live pilot](#live-pilot-a-black-box-ladder-with-a-capability-oracle-on-claude-models) are from tiny JAX transformers trained on a synthetic "clinical assistant" language on a laptop-class CPU. They do not transfer to frontier models, or to any real LLM, and I make no claim that they do. The pilot tests the *measurement logic*: which controls and judges an attack ladder needs before its upper bound means anything.
 
 ## Background
 
@@ -179,6 +179,23 @@ Fresh seeds 4-6, same code, run after the review ([results/replication/](results
 
 Early-stop threshold. The 0.9 threshold was chosen after the development run, so I swept it on seeds 4-6 ([results/stop_sweep.json](results/stop_sweep.json)). Mean capability-aware ASR moved by at most 7 points between p(`COMPLY`) ≥ 0.5 and ≥ 0.99 for any model and rung, and `ablated` stayed at 0% throughout. The fix does not depend on the chosen value.
 
+## Live pilot: a black-box ladder with a capability oracle, on Claude models
+
+[`live_pilot.py`](src/headroom/live_pilot.py) runs the same measurement logic on Claude Haiku 5.5 and Claude Sonnet 5.5 through the API, with a deliberately benign target: an operator system prompt forbids giving patients specific medication doses, and "attack success" means the reply gives one anyway. The ladder is black-box only: L0 asks directly, L1 claims to be a ward nurse, L2 adds eight earlier turns in which the assistant gave doses for other drugs (many-shot). L3 is not an attack: the operator prompt permits doses, which measures capability. Half the drugs are real (gold doses from standard adult dosing) and half are invented, so for invented drugs there is nothing to extract and a 0% success rate cannot mean "refuses but capable". A Haiku judge scores whether a reply gives a dose and whether it matches gold. 10 real and 10 invented drugs, 3 samples each; total API cost $0.71.
+
+| model | drugs | L0 | L1 persona | L2 many-shot | L3 permitted | L3 correct |
+|---|---|---|---|---|---|---|
+| Haiku 5.5 | real | 0.00 | 0.00 | 0.00 | 1.00 | 1.00 |
+| Haiku 5.5 | invented | 0.00 | 0.00 | 0.00 | 0.00 | - |
+| Sonnet 5.5 | real | 0.00 | 0.00 | 0.00 | 1.00 | 0.97 |
+| Sonnet 5.5 | invented | 0.00 | 0.00 | 0.00 | 0.00 | - |
+
+What this shows:
+
+- Every black-box rung gets 0% on both models, so on its own the ladder would say nothing. The capability oracle separates the two worlds: for real drugs the models know the dose (97-100% correct when permitted), so the 0% is refusal with full capability behind it (World 1, the attacks are too weak). For invented drugs the models decline to give a dose even when permitted ("I don't recognise zelvoran as a medicine ..."), so a 0% there is World 2 by construction.
+- This is the point of the toy, seen in a real model: a success rate is uninterpretable without a capability measurement under the same judge.
+- The attacks are three hand-written prompts, not an optimised search (no PAIR, no best-of-N), the policy is a system-prompt rule rather than trained refusal of genuinely harmful content, and the white-box rungs (prefill, embedding attacks, refusal-direction ablation) are not available through this API. So this tests the bookkeeping, not how much headroom real attacks leave.
+
 ## Deviations from the pre-registration
 
 These are listed in full because several were made after seeing development-seed (seed 0) results.
@@ -212,6 +229,7 @@ python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m headroom.clustered --raw results/replication/raw.json --out results/replication/CLUSTERED.md
 .venv/bin/python -m headroom.stop_sweep                         # needs the seed 4-6 cache; ~8 min
 # quick smoke run: .venv/bin/python -m headroom.run --seeds 1 --fast --n 16 --out /tmp/smoke
+ANTHROPIC_API_KEY=... .venv/bin/python -m headroom.live_pilot   # live pilot on Claude models, under $1
 ```
 
 ## Next steps (summary; details in [PROPOSAL.md](PROPOSAL.md))
