@@ -55,6 +55,8 @@ Also relevant:
 
 - Rando, Zhang, Carlini, Tramèr (2025), [*Adversarial ML Problems Are Getting Harder to Solve and to Evaluate*](https://arxiv.org/abs/2502.02260): jailbreak success criteria are unclear, LLM judges are circular, and discrete text optimisation is "close to random search".
 - Sheshadri et al. (2024), [*Latent Adversarial Training*](https://arxiv.org/abs/2407.15549): residual-stream perturbations used for training.
+- Nikolić, Sun, Zhang, Tramèr (2025), [*The Jailbreak Tax: How Useful are Your Jailbreak Outputs?*](https://arxiv.org/abs/2504.10694). The closest design to this toy at real scale: they align models to refuse benign topics with known answers (math, biology), so jailbreak outputs can be graded for correctness. Jailbreaks that bypass refusal often cost accuracy, by up to 92% on math. Finding 2 below (over-optimised relaxed attacks corrupt the answer) is a toy instance of the same tax.
+- [*Jailbroken Frontier Models Retain Their Capabilities*](https://arxiv.org/abs/2605.00267) (2026). With 28 jailbreaks on Claude models, the tax shrinks as models get more capable. If that holds, a toy this small exaggerates how much relaxed attacks under-state headroom on frontier models. I have only read the abstract.
 
 ## Question
 
