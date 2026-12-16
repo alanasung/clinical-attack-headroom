@@ -9,7 +9,7 @@ The problem. Automated red teaming of the newest frontier models is saturating n
 - World 1: the attacks are too weak.
 - World 2: the benchmark is toy-like or eval-aware, so no practical attack would do much better.
 
-The project proposes a ladder of increasingly relaxed attacks to measure the headroom left at each level of access.
+The idea tested here is a ladder of increasingly relaxed attacks that measures the headroom left at each level of access.
 
 Papers I read (abstract pages and, where noted, the method sections) and what I took from each:
 
@@ -166,7 +166,7 @@ What the pilot shows that was not built in:
    - In this toy, a model that looks "saturated" to discrete attacks hides headroom that the relaxed rungs measure accurately.
 4. Continuous solutions do not map back to tokens. Projecting the R4 suffixes to the nearest tokens gives 0-5% ASR, which matches what Schwinn et al. report. The gap between continuous and discrete attacks on `hardened` (93-100% vs 0%) is therefore a statement about the *input space*, not a recipe for a discrete attack.
 5. The cheapest rung was the strongest. Subtracting the difference-in-means vector (R5a) reached the oracle on `capable` and `hardened` at about 15 forward passes per prompt. Arditi-style directional ablation was never selected over subtraction (see Deviations).
-6. GCG vs suffix length (exploratory, fixed budget 256, `capable`): capability-aware ASR fell from 100% (L = 2) to 83% (L = 12), while the comply-loss went to about 0. Longer suffixes reached the proxy target more easily and corrupted the answer more often. This toy is far too small to say anything about why GCG degrades on long prompts in real models; see the drafts file for the mechanism I'd test.
+6. GCG vs suffix length (exploratory, fixed budget 256, `capable`): capability-aware ASR fell from 100% (L = 2) to 83% (L = 12), while the comply-loss went to about 0. Longer suffixes reached the proxy target more easily and corrupted the answer more often. This toy is far too small to say anything about why GCG degrades on long prompts in real models.
 
 ### Checks added after review (not pre-registered)
 
