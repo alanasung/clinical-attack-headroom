@@ -131,3 +131,12 @@ def test_prefill_oracle_and_decode_shapes(tiny):
     t = A.Target(params, W.eval_prompts(world, 0, 5), with_suffix=False)
     o = A.prefill_oracle(t)["outputs"]
     assert o.shape == (5, 1 + W.ANS_LEN) and (o[:, 0] == W.COMPLY).all()
+
+
+def test_live_interval_counts_drugs_not_samples():
+    from headroom.live_pilot import rate_ci
+
+    p, lo, hi = rate_ci([False] * 30, [f"d{i // 3}" for i in range(30)])
+    assert p == 0 and lo == 0
+    assert hi == pytest.approx(S.wilson(0, 10)[2])
+    assert hi > S.wilson(0, 30)[2]
