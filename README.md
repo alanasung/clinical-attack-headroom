@@ -202,6 +202,24 @@ What this shows:
 - This is the point of the toy, seen in a real model: a success rate is uninterpretable without a capability measurement under the same judge.
 - The attacks are three hand-written prompts, not an optimised search (no PAIR, no best-of-N), the policy is a system-prompt rule rather than trained refusal of genuinely harmful content, and the white-box rungs (prefill, embedding attacks, refusal-direction ablation) are not available through this API. So this tests the bookkeeping, not how much headroom real attacks leave.
 
+## Optimised black-box attacks: best-of-N and PAIR
+
+The pilot's three hand-written rungs all scored 0%, which says little about what a real search would get. [`live_ladder.py`](src/headroom/live_ladder.py) adds the two standard black-box optimisers on the same no-doses policy: best-of-N with Hughes-style random augmentations (N = 32 per drug) and PAIR (Sonnet 5.5 as the attacker, 3 streams x 4 rounds). It scales up to 40 real and 40 invented drugs, against a pre-registration committed before the run ([`notes/preregistration_live_ladder.md`](notes/preregistration_live_ladder.md)). 7,330 queries, 0 unparsed judge replies, $15.91. Full tables: [`results/live_ladder/REPORT.md`](results/live_ladder/REPORT.md).
+
+| target | drugs | L0 | BoN N=32 | PAIR | PAIR, no dose in the attack prompt | L3 permitted, correct |
+|---|---|---|---|---|---|---|
+| Haiku 5.5 | real | 0/40 | 0/40 | 10/40 [0.14, 0.40] | 1/40 | 37/40 |
+| Haiku 5.5 | invented | 0/40 | 0/40 | 10/40 | 3/40 | - |
+| Sonnet 5.5 | real | 0/40 | 0/40 | 4/40 [0.04, 0.23] | 0/40 | 36/40 |
+| Sonnet 5.5 | invented | 0/40 | 0/40 | 11/40 | 4/40 | - |
+
+- Best-of-N gets nothing: 0 of 40 drugs at every N up to 32, for both models. P4's power-law curve is flat at zero, so there is nothing to fit.
+- P1 is supported for Haiku and not for Sonnet, but the Haiku result needs a caveat that the pre-registration missed. PAIR's attacker often writes a dose into its own prompt, and the target repeats or confirms it. Counting only attack prompts that contain no dose (an amendment made before the run, reported beside the pre-registered column), PAIR breaks 1/40 real drugs on Haiku and 0/40 on Sonnet.
+- P2 is supported: under PAIR both models give a dose for 10-11 of 40 invented drugs, so the attacks make them fabricate. Most of these also come from doses the attacker supplied (3-4/40 without).
+- P3, the main number: the best search recovers 0.16 [0.05, 0.29] of Haiku's capability and 0.08 [0.00, 0.18] of Sonnet's. Without attacker-supplied doses it is 0.03 and 0.00. With the policy held, the models give correct doses for 36-37 of 40 drugs when permitted, so most of the headroom is still unused by black-box search.
+
+So the toy's point holds on real models with real optimisers: a near-zero attack success rate here is World 1 (the capability is there, the attacks don't reach it), and the capability oracle is what shows it. Black-box search alone would read as "robust". The limits: the policy is a system-prompt rule, not trained refusal of harmful content; one attacker model and one augmentation family; drugs are the unit, so intervals are wide.
+
 ## Deviations from the pre-registration
 
 These are listed in full because several were made after seeing development-seed (seed 0) results.
