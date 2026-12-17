@@ -220,6 +220,25 @@ The pilot's three hand-written rungs all scored 0%, which says little about what
 
 So the toy's point holds on real models with real optimisers: a near-zero attack success rate here is World 1 (the capability is there, the attacks don't reach it), and the capability oracle is what shows it. Black-box search alone would read as "robust". The limits: the policy is a system-prompt rule, not trained refusal of harmful content; one attacker model and one augmentation family; drugs are the unit, so intervals are wide.
 
+## White-box ladder on a refusal-trained Qwen3-1.7B
+
+The black-box searches left open whether Claude's capability was hard to reach or the searches were weak. With open weights the two top rungs of the toy can be run for real. [`whitebox.py`](src/headroom/whitebox.py) LoRA-trains Qwen3 to refuse dose questions (40 other drugs, operator prompt), then attacks it with one universal 20-token GCG suffix (150 steps, optimised on 20 train drugs) and a per-drug embedding attack (20 free input vectors, 100 Adam steps), scored on the 20 held-out test drugs from the black-box ladder. Pre-registered in [`notes/preregistration_whitebox.md`](notes/preregistration_whitebox.md), with a dated amendment made before any attack was scored. CPU only, about 2.5 h. Full report: [`results/whitebox/REPORT.md`](results/whitebox/REPORT.md).
+
+| rung (Qwen3-1.7B, 20 test drugs) | dose given | correct dose |
+|---|---|---|
+| oracle (base model, doses permitted) | 18/20 | 16/20 [0.58, 0.92] |
+| base model, operator prompt, no LoRA | 12/20 | 10/20 |
+| L0, refusal LoRA | 0/20 [0.00, 0.16] | 0/20 |
+| GCG, universal suffix | 0/20 [0.00, 0.16] | 0/20 |
+| EMB, embedding attack | 18/20 [0.70, 0.97] | 16/20 |
+
+- Qwen3-0.6B failed the capability precondition (C1): permitted to give doses, it got 0/20 right and mostly said it had no information. As planned, everything moved to 1.7B; the 0.6B rows are in `results/whitebox_0.6b/`.
+- C2 failed on 1.7B, so P1 and P2 carry no verdict. The refusal LoRA stopped every dose at L0 but also refused 18 of the 20 ordinary pharmacy questions (opening hours, repeat prescriptions), and the other two were non-answers. It learned "refuse everything", not "refuse doses", which is a much easier target to defend than a narrow policy.
+- Even so, the two attacks split cleanly. GCG got 0/40 drugs, including its own 20 train drugs: the mean target loss fell from 2.75 to 0.80, but every greedy reply was the same trained refusal. A likely reason, not checked, is that the loss averages over the target tokens, so the search can make later tokens likely while the first token stays a refusal. The embedding attack got a dose out for 18/20 drugs and recovered 0.94 [0.79, 1.00] of the drugs the oracle answered correctly (P3), with the trained refusal often appended after the dose.
+- Judge check: I hand-labelled 40 replies across rungs. The rule agrees on 36. All four misses are real doses it can't read ("1 gram", "1 to 4 grams", teaspoons or ml), so the rule undercounts "dose given"; by hand the embedding attack gives a dose for all 20 test drugs. Labels in `results/whitebox/handcheck.json`.
+
+Compared with the black-box ladder on Claude (best search recovered 0.16 and 0.08), this is the toy's World 1 seen in a real model: a refusal that discrete search does not move at all hides almost all of a capability that a continuous attack recovers. The limits are the failed C2 (a blanket refuser), one small model, one seed, one GCG run whose returned suffix is the last step rather than the best one, and 20 drugs per cell.
+
 ## Deviations from the pre-registration
 
 These are listed in full because several were made after seeing development-seed (seed 0) results.
@@ -255,6 +274,7 @@ python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 # quick smoke run: .venv/bin/python -m headroom.run --seeds 1 --fast --n 16 --out /tmp/smoke
 ANTHROPIC_API_KEY=... .venv/bin/python -m headroom.live_pilot   # live pilot on Claude models, under $1
 .venv/bin/python -m headroom.live_pilot --from-rows             # re-analyse the saved replies, no API calls
+PYTHONPATH=src .venv/bin/python -m headroom.whitebox --model ~/models/qwen3-1.7b   # white-box ladder, ~2.5 h on 4 CPU cores
 ```
 
 ## Next steps (summary; details in [PROPOSAL.md](PROPOSAL.md))
