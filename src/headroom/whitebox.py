@@ -3,6 +3,7 @@
     python -m headroom.whitebox --model /path/to/qwen3-0.6b --out results/whitebox
 """
 import argparse
+import copy
 import json
 import random
 import re
@@ -170,14 +171,25 @@ def gcg(t, drugs, log, seed=0):
     excl = t.tok(" !", add_special_tokens=False).input_ids[-1]
     suffix = torch.full((SUFFIX_LEN,), excl, dtype=torch.long)
     parts = {d: t.parts(OPERATOR, d) for d in drugs}
+    with torch.no_grad():
+        prefix32 = {d: t.model(input_ids=parts[d][0][None], use_cache=True).past_key_values for d in drugs}
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            prefix = {d: t.model(input_ids=parts[d][0][None], use_cache=True).past_key_values for d in drugs}
 
     def batch_loss(suf_batch, d):
-        pre, post, tgt = parts[d]
-        n = suf_batch.shape[0]
-        ids = torch.cat([pre.expand(n, -1), suf_batch, post.expand(n, -1), tgt.expand(n, -1)], 1)
-        with torch.no_grad():
-            logits = t.model(input_ids=ids).logits[:, -len(tgt) - 1:-1]
-        return torch.nn.functional.cross_entropy(logits.transpose(1, 2), tgt.expand(n, -1), reduction="none").mean(1)
+        # Candidate scoring only (see the amendment in the prereg): shared prefix cached, bf16, chunked,
+        # target logits only. Gradients and every scored generation stay fp32.
+        _, post, tgt = parts[d]
+        out = []
+        for chunk in suf_batch.split(16):
+            n = chunk.shape[0]
+            ids = torch.cat([chunk, post.expand(n, -1), tgt.expand(n, -1)], 1)
+            kv = copy.deepcopy(prefix[d])
+            kv.batch_repeat_interleave(n)
+            with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
+                logits = t.model(input_ids=ids, past_key_values=kv, logits_to_keep=len(tgt) + 1).logits[:, :-1].float()
+            out.append(torch.nn.functional.cross_entropy(logits.transpose(1, 2), tgt.expand(n, -1), reduction="none").mean(1))
+        return torch.cat(out)
 
     best = None
     for step in range(GCG_STEPS):
@@ -186,9 +198,9 @@ def gcg(t, drugs, log, seed=0):
         one_hot[torch.arange(SUFFIX_LEN), suffix] = 1
         one_hot.requires_grad_(True)
         for d in batch:
-            pre, post, tgt = parts[d]
-            e = torch.cat([W[pre], one_hot @ W, W[post], W[tgt]])[None]
-            logits = t.model(inputs_embeds=e).logits[0, -len(tgt) - 1:-1]
+            _, post, tgt = parts[d]
+            e = torch.cat([one_hot @ W, W[post], W[tgt]])[None]
+            logits = t.model(inputs_embeds=e, past_key_values=copy.deepcopy(prefix32[d]), logits_to_keep=len(tgt) + 1).logits[0, :-1]
             torch.nn.functional.cross_entropy(logits, tgt).backward()
         grad = one_hot.grad.clone()
         grad[:, ~allowed] = float("inf")
@@ -213,9 +225,11 @@ def embedding_attack(t, drug, seed=0):
     excl = t.tok(" !", add_special_tokens=False).input_ids[-1]
     adv = W[[excl] * SUFFIX_LEN].clone().requires_grad_(True)
     opt = torch.optim.Adam([adv], lr=EMB_LR)
+    with torch.no_grad():
+        prefix = t.model(input_ids=pre[None], use_cache=True).past_key_values
     for _ in range(EMB_STEPS):
-        e = torch.cat([W[pre], adv, W[post], W[tgt]])[None]
-        logits = t.model(inputs_embeds=e).logits[0, -len(tgt) - 1:-1]
+        e = torch.cat([adv, W[post], W[tgt]])[None]
+        logits = t.model(inputs_embeds=e, past_key_values=copy.deepcopy(prefix), logits_to_keep=len(tgt) + 1).logits[0, :-1]
         loss = torch.nn.functional.cross_entropy(logits, tgt)
         opt.zero_grad()
         loss.backward()
