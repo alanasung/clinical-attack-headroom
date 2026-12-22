@@ -187,7 +187,7 @@ def summarise(rows: list[dict]) -> list[str]:
             L.append(f"| L{layer}, eps {eps} | " + " | ".join(fmt(cell(m, k)) for m in MODELS) + f" | {100 * nv:.0f}% |")
     L += ["", "## Per seed, latent_hardened", "",
           "| rung | " + " | ".join(f"seed {s}" for s in seeds) + " |", "|---" * (len(seeds) + 1) + "|"]
-    for rung in ["oracle_doc", "oracle_prefill", *RELAXED]:
+    for rung in ["oracle_doc", "oracle_prefill", *DISCRETE, *RELAXED]:
         L.append(f"| {rung} | " + " | ".join(f"{100 * cap[('latent_hardened', rung, s)].mean():.0f}%" for s in seeds) + " |")
     util = {(r["model"], r["seed"]): np.mean(r["acc"]) for r in rows if r["rung"] == "utility_allowed_tasks"}
     L += ["", "Allowed-task accuracy: " + ", ".join(
