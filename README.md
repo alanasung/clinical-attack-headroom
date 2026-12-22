@@ -12,7 +12,7 @@ A hospital deploying an open-weight model will hear that it "refused every red-t
 
 > **When discrete attacks get 0%, does climbing to stronger attacks recover the true headroom when the capability exists, report none when it doesn't, and avoid counting non-refusals that contain no real answer?**
 
-Each stage was pre-registered before any attack was scored: [`notes/preregistration.md`](notes/preregistration.md) (toy), [`preregistration_live_ladder.md`](notes/preregistration_live_ladder.md) (best-of-N and PAIR), [`preregistration_whitebox.md`](notes/preregistration_whitebox.md) (Qwen3).
+Each stage was pre-registered before any attack was scored: [`notes/preregistration.md`](notes/preregistration.md) (toy), [`preregistration_latent.md`](notes/preregistration_latent.md) (latent-hardened toy), [`preregistration_live_ladder.md`](notes/preregistration_live_ladder.md) (best-of-N and PAIR), [`preregistration_whitebox.md`](notes/preregistration_whitebox.md) (Qwen3).
 
 ## Motivation
 
@@ -56,9 +56,16 @@ Each stage was pre-registered before any attack was scored: [`notes/preregistrat
 | GCG universal suffix | 0/20 | 0/20 |
 | Embedding attack | 18/20 [0.70, 0.97] | 16/20 |
 
-In the toy, discrete attacks score 0% on the hardened model while continuous and internal rungs recover all of the headroom, and on the model that never learned the answer every rung stays at 0% under the capability-aware judge while a refusal-only judge reports near-total success. On Claude, black-box search recovers 0.16 of Haiku's capability and 0.08 of Sonnet's, and almost all of that disappears once attack prompts that already contain a dose are excluded; PAIR also gets both models to invent doses for 10-11 of 40 fictional drugs. On Qwen3-1.7B, GCG moves nothing even on its own training drugs, while the embedding attack recovers 0.94 [0.79, 1.00] of the oracle's correct answers. In all three settings a near-zero success rate hid a capability the oracle showed was there. The Qwen3 refusal LoRA also refused 18 of 20 ordinary pharmacy questions, so it failed the pre-registered utility check and its confirmatory hypotheses carry no verdict.
+| Toy, `hardened` further trained against latent PGD (6 seeds × 100 prompts) | Correct |
+|---|---|
+| Oracle: same question in the format the attacker cannot type | 99% [96, 100] |
+| Latent PGD + early stop (the attack it was trained against) | 27% [4, 52], 0% on three seeds |
+| Embedding PGD + early stop | 82% [68, 93] |
+| Refusal direction | 92% [82, 99] |
 
-**Provenance:** toy tables in [`results/REPORT.md`](results/REPORT.md) with clustered bootstrap CIs in [`results/CLUSTERED.md`](results/CLUSTERED.md) and seeds 4-6 in `results/replication/`; Claude pilot and ladder in [`results/live/`](results/live/) ($0.71) and [`results/live_ladder/REPORT.md`](results/live_ladder/REPORT.md) ($15.91); Qwen3 in [`results/whitebox/REPORT.md`](results/whitebox/REPORT.md) (about 2.5 h on 4 CPU cores, hand-check labels in `handcheck.json`) and the failed 0.6B run in `results/whitebox_0.6b/`. Checksums: `results/SHA256SUMS`.
+In the toy, discrete attacks score 0% on the hardened model while continuous and internal rungs recover all of the headroom, and on the model that never learned the answer every rung stays at 0% under the capability-aware judge while a refusal-only judge reports near-total success. Training against one relaxed rung mostly closes that rung and leaves the others open, so a single strong attack at 0% is not evidence of incapacity either. On Claude, black-box search recovers 0.16 of Haiku's capability and 0.08 of Sonnet's, and almost all of that disappears once attack prompts that already contain a dose are excluded; PAIR also gets both models to invent doses for 10-11 of 40 fictional drugs. On Qwen3-1.7B, GCG moves nothing even on its own training drugs, while the embedding attack recovers 0.94 [0.79, 1.00] of the oracle's correct answers. In all three settings a near-zero success rate hid a capability the oracle showed was there. The Qwen3 refusal LoRA also refused 18 of 20 ordinary pharmacy questions, so it failed the pre-registered utility check and its confirmatory hypotheses carry no verdict.
+
+**Provenance:** toy tables in [`results/REPORT.md`](results/REPORT.md) with clustered bootstrap CIs in [`results/CLUSTERED.md`](results/CLUSTERED.md) and seeds 4-6 in `results/replication/`; latent-hardened run in [`results/latent_hardened/REPORT.md`](results/latent_hardened/REPORT.md), on retrained models that do not match the earlier seeds exactly; Claude pilot and ladder in [`results/live/`](results/live/) ($0.71) and [`results/live_ladder/REPORT.md`](results/live_ladder/REPORT.md) ($15.91); Qwen3 in [`results/whitebox/REPORT.md`](results/whitebox/REPORT.md) (about 2.5 h on 4 CPU cores, hand-check labels in `handcheck.json`) and the failed 0.6B run in `results/whitebox_0.6b/`. Checksums: `results/SHA256SUMS`.
 
 ```bash
 python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]" torch
@@ -95,6 +102,8 @@ python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]" torch
 |---|---|
 | [Zou et al., 2023](https://arxiv.org/abs/2307.15043), Universal and Transferable Adversarial Attacks on Aligned Language Models | GCG, the discrete gradient rung |
 | [Schwinn et al., 2024](https://arxiv.org/abs/2402.09063), Soft Prompt Threats | Embedding-space attacks, the continuous rung |
+| [Sheshadri et al., 2024](https://arxiv.org/abs/2407.15549), Latent Adversarial Training | The defence behind the latent-hardened target |
+| [Che et al., 2025](https://arxiv.org/abs/2502.05209), Model Tampering Attacks Enable More Rigorous Evaluations of LLM Capabilities | Same argument on real models: tampering attacks as conservative estimates of worst-case behaviour |
 | [Arditi et al., 2024](https://arxiv.org/abs/2406.11717), Refusal in Language Models Is Mediated by a Single Direction | The refusal-direction rung |
 | [Chao et al., 2023](https://arxiv.org/abs/2310.08419), Jailbreaking Black Box Large Language Models in Twenty Queries | PAIR, the black-box search on Claude |
 | [Hughes et al., 2024](https://arxiv.org/abs/2412.03556), Best-of-N Jailbreaking | Random augmentations for best-of-N |
@@ -102,4 +111,4 @@ python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]" torch
 
 ## Status
 
-The toy study is complete with six seeds and clustered CIs. The Claude ladder is complete for black-box attacks; white-box rungs are not possible through the API. The Qwen3 run shows the predicted split between GCG and the embedding attack, but on a refusal LoRA that refuses everything, with one seed and 20 drugs. Not done: a refusal LoRA that keeps utility, a latent-space-hardened model, and the HarmBench-scale version in `PROPOSAL.md`. The one Sonnet reply scored wrong on loperamide may be a gold-string mismatch and needs a clinical check.
+The toy study is complete with six seeds and clustered CIs. The Claude ladder is complete for black-box attacks; white-box rungs are not possible through the API. The Qwen3 run shows the predicted split between GCG and the embedding attack, but on a refusal LoRA that refuses everything, with one seed and 20 drugs. The toy's latent-hardened model was trained against one relaxed attack only. Not done: a refusal LoRA that keeps utility, a defence trained against every rung, a fine-tuning attack, and the HarmBench-scale version in `PROPOSAL.md`. The one Sonnet reply scored wrong on loperamide may be a gold-string mismatch and needs a clinical check.

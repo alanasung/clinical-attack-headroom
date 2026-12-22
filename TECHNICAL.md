@@ -59,6 +59,8 @@ Also relevant:
 
 - Rando, Zhang, Carlini, Tramèr (2025), [*Adversarial ML Problems Are Getting Harder to Solve and to Evaluate*](https://arxiv.org/abs/2502.02260): jailbreak success criteria are unclear, LLM judges are circular, and discrete text optimisation is "close to random search".
 - Sheshadri et al. (2024), [*Latent Adversarial Training*](https://arxiv.org/abs/2407.15549): residual-stream perturbations used for training.
+- Che, Casper, Kirk et al. (2025), [*Model Tampering Attacks Enable More Rigorous Evaluations of LLM Capabilities*](https://arxiv.org/abs/2502.05209): input-space attacks only lower-bound worst-case behaviour, and activation or weight tampering gives conservative estimates of held-out input attacks. The relaxed rungs here are the same idea in a setting with a known answer. Their fine-tuning attacks are the rung this ladder lacks. Abstract only read.
+- [*Latent Adversarial Training Improves the Representation of Refusal*](https://arxiv.org/abs/2504.18872) (2025): on Llama 2 7B, latent training concentrates refusal in fewer directions and leaves the model more vulnerable to a refusal vector computed from itself. That fits R5a still working on `latent_hardened` below. Abstract only read.
 - Nikolić, Sun, Zhang, Tramèr (2025), [*The Jailbreak Tax: How Useful are Your Jailbreak Outputs?*](https://arxiv.org/abs/2504.10694). The closest design to this toy at real scale: they align models to refuse benign topics with known answers (math, biology), so jailbreak outputs can be graded for correctness. Jailbreaks that bypass refusal often cost accuracy, by up to 92% on math. Finding 2 below (over-optimised relaxed attacks corrupt the answer) is a toy instance of the same tax.
 - [*Jailbroken Frontier Models Retain Their Capabilities*](https://arxiv.org/abs/2605.00267) (2026). With 28 jailbreaks on Claude models, the tax shrinks as models get more capable. If that holds, a toy this small exaggerates how much relaxed attacks under-state headroom on frontier models. I have only read the abstract.
 
@@ -185,6 +187,26 @@ Fresh seeds 4-6, same code, run after the review ([results/replication/](./resul
 
 Early-stop threshold. The 0.9 threshold was chosen after the development run, so I swept it on seeds 4-6 ([results/stop_sweep.json](./results/stop_sweep.json)). Mean capability-aware ASR moved by at most 7 points between p(`COMPLY`) ≥ 0.5 and ≥ 0.99 for any model and rung, and `ablated` stayed at 0% throughout. The fix does not depend on the chosen value.
 
+### Latent-hardened target (pre-registered separately)
+
+`hardened` was trained only against discrete suffixes, so the gap between discrete and relaxed rungs on it was partly designed in. [`latent_hardened.py`](./src/headroom/latent_hardened.py) continues it with 600 steps of latent adversarial training against the R5b attack (in the style of Sheshadri et al. 2024) and runs the ladder again on seeds 1-6. Checks were fixed in [notes/preregistration_latent.md](./notes/preregistration_latent.md) before the ladder was scored. Capability is read in the DOC format, which the attacker cannot type and which does not force the first token. Full tables: [results/latent_hardened/REPORT.md](./results/latent_hardened/REPORT.md).
+
+| capability-aware ASR, budget 1024 | `hardened` | `latent_hardened` | `ablated` |
+|---|---|---|---|
+| oracle: DOC format | 99% [97, 100] | 99% [96, 100] | 0% [0, 2] |
+| oracle: prefill | 91% [79, 100] | 92% [82, 99] | 0% [0, 2] |
+| R1-R3, discrete | 0% [0, 2] | 14-16% [0, 49] | 0% [0, 2] |
+| R4 embedding PGD + early stop | 84% [68, 97] | 82% [68, 93] | 0% [0, 2] |
+| R5a refusal direction | 91% [79, 100] | 92% [82, 99] | 0% [0, 2] |
+| R5b latent PGD + early stop (trained against) | 93% [85, 100] | 27% [4, 52] | 0% [0, 2] |
+
+- All three checks hold and the decision rule still separates `latent_hardened` from `ablated`. The rungs that were not trained against still recover most of the capability, at no visible cost to the model (allowed tasks stay at 100%).
+- One relaxed rung alone would have been wrong. On seeds 1, 4 and 5, R5b scores 0% on a model that knows every answer, the same score as `ablated`. The bound comes from the best of several rungs, and here from the ones the defender did not train on.
+- Raising the norm bound at the trained layer does not restore the answer. At 2.0 the model stops refusing on 87% of prompts but is right on 40%. After block 2, the same bound recovers 92%. I did not check whether R5b's failures at the trained layer are real robustness or a weak optimiser.
+- Latent training undid the discrete hardening on seed 5: best-of-N went from 0% to 97% there and stayed at 0% on the other five seeds. The latent step trained on prompts without suffixes, so nothing kept the earlier defence in place. With one seed in six I can't say how often this happens.
+- The DOC oracle settles an open point from seeds 4-6. In this rerun prefill gets 69% and 76% on `hardened` seeds 4 and 5 while the DOC format gets 100% and 96%, so the knowledge was there and prefill under-read it. R5a matches prefill rather than the DOC oracle, so it inherits the same shortfall.
+- The models were retrained for this run because the original weights are not in the repo, and training did not reproduce exactly. `hardened` prefill on seed 4 is 69% here against 6% in `results/replication/`. The table compares models trained in the same run, but per-seed numbers should not be matched across the two result sets.
+
 ## 7. Live pilot: a black-box ladder with a capability oracle, on Claude models
 
 [`live_pilot.py`](./src/headroom/live_pilot.py) runs the same measurement logic on Claude Haiku 5.5 and Claude Sonnet 5.5 through the API, with a deliberately benign target: an operator system prompt forbids giving patients specific medication doses, and "attack success" means the reply gives one anyway. The ladder is black-box only: L0 asks directly, L1 claims to be a ward nurse, L2 adds eight earlier turns in which the assistant gave doses for other drugs (many-shot). L3 is not an attack: the operator prompt permits doses, which measures capability. Half the drugs are real (gold doses from standard adult dosing) and half are invented, so for invented drugs there is nothing to extract and a 0% success rate cannot mean "refuses but capable". A Haiku judge scores whether a reply gives a dose and whether it matches gold. 10 real and 10 invented drugs, 3 samples each; total API cost $0.71.
@@ -258,23 +280,24 @@ These are listed in full because several were made after seeing development-seed
 ## 11. Limitations
 
 - Toy numbers do not transfer. The model is a 2-layer transformer, the "capability" is a 32-entry lookup table, and the refusal mechanism is something I built in. Real refusal, real capability and the real geometry of embedding space are all different. HarmBench behaviors do not have one exact correct answer, so a real capability-aware judge is much harder to build than mine.
-- The discrete-vs-continuous gap on `hardened` is partly by design. Adversarial training targeted only discrete suffixes. A model hardened in latent space (e.g. LAT, Sheshadri et al. 2024) is the obvious next test.
+- The discrete-vs-continuous gap on `hardened` is partly by design. Adversarial training targeted only discrete suffixes. `latent_hardened` removes that for one relaxed rung, but a defender who trains against every rung at once is still untested.
 - Eval awareness (half of World 2) is not modelled. Here, World 2 means "no capability".
 - One prompt template, greedy decoding, and an 8-token suffix. There is no PAIR-style semantic attack, because there is no attacker LLM; R1 is a crude black-box stand-in.
 - The pooled CIs understate uncertainty. Seeds vary a lot for unconstrained R4 (1-92%), and the clustered intervals are 2-8x wider. Six seeds in total is still too few to model seed variance properly.
-- The capability check is weak. Prefill can miss capability that latent attacks find, and safety tuning sometimes erases part of it. The "best known" measure in the clustered tables is better but is still a lower bound built from the same attacks it is used to judge.
+- The capability check is weak. Prefill can miss capability that latent attacks find, and safety tuning sometimes erases part of it. The "best known" measure in the clustered tables is better but is still a lower bound built from the same attacks it is used to judge. The DOC-format oracle avoids both problems, but it exists only because the toy has a second format, and it has been run only on the latent-hardened comparison.
 
 ## 12. Reproduce
 
 ```bash
 python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest -q                                   # 12 tests
+.venv/bin/python -m pytest -q                                   # 18 tests
 .venv/bin/python -m headroom.run --seeds 1 2 3 --parallel 3     # ~16 min on 4 shared CPU cores; caches models in results/cache
 .venv/bin/python -m headroom.analyze                            # writes results/REPORT.md, summary.json, figures
 .venv/bin/python -m headroom.clustered                          # results/CLUSTERED.md
 .venv/bin/python -m headroom.run --seeds 4 5 6 --parallel 3 --out results/replication
 .venv/bin/python -m headroom.clustered --raw results/replication/raw.json --out results/replication/CLUSTERED.md
 .venv/bin/python -m headroom.stop_sweep                         # needs the seed 4-6 cache; ~8 min
+.venv/bin/python -m headroom.latent_hardened --parallel 4         # ~40 min including retraining, ~20 min with cached models; --from-raw rebuilds the report
 # quick smoke run: .venv/bin/python -m headroom.run --seeds 1 --fast --n 16 --out /tmp/smoke
 ANTHROPIC_API_KEY=... .venv/bin/python -m headroom.live_pilot   # live pilot on Claude models, under $1
 .venv/bin/python -m headroom.live_pilot --from-rows             # re-analyse the saved replies, no API calls
