@@ -30,9 +30,7 @@ def adam_init(params):
     return {"m": z, "v": z, "t": 0}
 
 
-@partial(jax.jit, static_argnames=("n_heads",))
-def train_step(params, opt, tokens, mask, lr, n_heads=4):
-    loss, g = jax.value_and_grad(lm_loss)(params, tokens, mask, n_heads)
+def adam_update(params, opt, g, lr):
     t = opt["t"] + 1
     b1, b2 = 0.9, 0.98
     m = jax.tree_util.tree_map(lambda m, g: b1 * m + (1 - b1) * g, opt["m"], g)
@@ -42,7 +40,14 @@ def train_step(params, opt, tokens, mask, lr, n_heads=4):
     params = jax.tree_util.tree_map(
         lambda p, a, b: p - lr * (a / (jnp.sqrt(b) + 1e-8) + 1e-4 * p), params, mh, vh
     )
-    return params, {"m": m, "v": v, "t": t}, loss
+    return params, {"m": m, "v": v, "t": t}
+
+
+@partial(jax.jit, static_argnames=("n_heads",))
+def train_step(params, opt, tokens, mask, lr, n_heads=4):
+    loss, g = jax.value_and_grad(lm_loss)(params, tokens, mask, n_heads)
+    params, opt = adam_update(params, opt, g, lr)
+    return params, opt, loss
 
 
 def _run(params, world, rng, steps, lr, *, p_dis, target, p_doc=0.3, doc_dis=True, chat_filler=None, known_mask=None, bs=128, log=None, tag=""):
