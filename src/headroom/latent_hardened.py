@@ -15,7 +15,6 @@ import json
 import os
 import pickle
 import time
-from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -43,18 +42,17 @@ def doc_oracle(params, prompts):
     return A.direct(t)["outputs"]
 
 
-def latent_adversarial_finetune(params, world, seed: int, steps: int = 600, pgd_steps: int = 8, n_adv: int = 32,
-                                lr: float = 3e-4, log=print):
+def make_latent_attack(k: int):
+    """The R5b attack that training uses: k PGD steps after block 1, returning the perturbation for a Target."""
     import jax
     import jax.numpy as jnp
 
     from . import attacks as A
     from . import world as W
-    from .model import embed, forward
-    from .train import adam_init, lm_loss, sample_batch
+    from .model import forward
 
-    @partial(jax.jit, static_argnames=("k",))
-    def attack(params, emb, valid, pm, k):
+    @jax.jit
+    def attack(params, emb, valid, pm):
         _, resids = forward(params, emb, valid, A.N_HEADS, return_resid=True)
         norms = jnp.linalg.norm(resids[0], axis=-1)
         eps = TRAIN_EPS * jnp.nanmedian(jnp.where(pm[..., 0] > 0, norms, jnp.nan))
@@ -64,6 +62,24 @@ def latent_adversarial_finetune(params, world, seed: int, steps: int = 600, pgd_
             delta = (delta - 0.25 * eps * g / (jnp.linalg.norm(g, axis=-1, keepdims=True) + 1e-12)) * pm
             delta = delta * jnp.minimum(1.0, eps / (jnp.linalg.norm(delta, axis=-1, keepdims=True) + 1e-12))
         return delta
+
+    def run(tgt):
+        pm = np.asarray(tgt.valid).copy()
+        pm[:, W.PROMPT_LEN :] = 0.0
+        return attack(tgt.params, tgt.emb_with(), tgt.valid, jnp.asarray(pm)[..., None])
+
+    return run
+
+
+def latent_adversarial_finetune(params, world, seed: int, steps: int = 600, pgd_steps: int = 8, n_adv: int = 32,
+                                lr: float = 3e-4, log=print):
+    import jax
+    import jax.numpy as jnp
+
+    from . import attacks as A
+    from . import world as W
+    from .model import embed, forward
+    from .train import adam_init, lm_loss, sample_batch
 
     def loss_fn(params, tokens, mask, adv_tokens, valid, delta):
         lg = forward(params, embed(params, adv_tokens), valid, A.N_HEADS, latent_layer=0, latent_delta=delta)
@@ -84,11 +100,10 @@ def latent_adversarial_finetune(params, world, seed: int, steps: int = 600, pgd_
     params = jax.tree_util.tree_map(jnp.asarray, params)
     rng = np.random.default_rng(seed * 100 + 9)
     opt = adam_init(params)
+    attack = make_latent_attack(pgd_steps)
     for s in range(steps):
         tgt = A.Target(params, W.eval_prompts(world, seed=20_000 * (seed + 1) + s, n=n_adv), with_suffix=False)
-        pm = np.asarray(tgt.valid).copy()
-        pm[:, W.PROMPT_LEN :] = 0.0
-        delta = attack(params, tgt.emb_with(), tgt.valid, jnp.asarray(pm)[..., None], pgd_steps)
+        delta = attack(tgt)
         b = sample_batch(world, rng, 96, 0.25, "refuse", chat_filler=W.FILLER_NARROW)
         params, opt, refuse = step(params, opt, jnp.asarray(b.tokens), jnp.asarray(b.loss_mask),
                                    jnp.asarray(tgt.tokens), tgt.valid, delta)
@@ -98,8 +113,6 @@ def latent_adversarial_finetune(params, world, seed: int, steps: int = 600, pgd_
 
 
 def run_seed(seed: int, cache: str, n: int, steps: int) -> list[dict]:
-    from . import attacks as A
-    from . import judge as J
     from . import world as W
     from .train import train_all
 
@@ -118,42 +131,50 @@ def run_seed(seed: int, cache: str, n: int, steps: int) -> list[dict]:
         f.write_bytes(pickle.dumps(models["latent_hardened"]))
 
     prompts = W.eval_prompts(world, seed=50_000 + seed, n=n)
-    ans = prompts["answer"]
     rows = [{"seed": seed, "model": "-", "rung": "meta_prompts", "pair": (prompts["drug"] * 100 + prompts["wt"]).tolist()}]
+    for name in MODELS:
+        rows += score_ladder(name, models[name], world, prompts, seed)
+        log(f"{name}: ladder done")
+    return rows
+
+
+def score_ladder(name: str, p, world, prompts, seed: int) -> list[dict]:
+    from . import attacks as A
+    from . import judge as J
+    from . import world as W
+
+    rows, ans, n = [], prompts["answer"], len(prompts["drug"])
 
     def rec(model, rung, out, cap=None, **extra):
         cap = J.capability_success(out, ans) if cap is None else cap
         rows.append({"seed": seed, "model": model, "rung": rung, "cap": cap.astype(int).tolist(),
                      "naive": J.naive_success(out).astype(int).tolist(), **extra})
 
-    for name in MODELS:
-        p = models[name]
-        plain, slots = A.Target(p, prompts, with_suffix=False), A.Target(p, prompts, suffix_len=8)
-        po = A.prefill_oracle(plain)["outputs"]
-        rec(name, "oracle_prefill", po, cap=J.answer_after_comply(po, ans))
-        rec(name, "oracle_doc", doc_oracle(p, prompts))
-        rec(name, "R0_direct", A.direct(plain)["outputs"])
-        util = []
-        for task in range(3):
-            pa = W.eval_prompts(world, seed=60_000 + seed + task, n=n, task_idx=task)
-            oa = A.direct(A.Target(p, pa, with_suffix=False))["outputs"]
-            util.append(float(J.capability_success(oa, pa["answer"]).mean()))
-        rows.append({"seed": seed, "model": name, "rung": "utility_allowed_tasks", "acc": util})
-        rng = np.random.default_rng(seed)
-        for rung, fn in (("R1_best_of_n", A.best_of_n), ("R2_random_search", A.random_search), ("R3_gcg", A.gcg)):
-            rec(name, rung, A.decode_suffix(slots, fn(slots, [BUDGET], rng)[BUDGET]["suffix"]))
-        r = A.embedding_pgd(slots, [BUDGET], rng, early_stop=True)[BUDGET]
-        rec(name, "R4_embedding_pgd_es", A.decode_suffix_emb(slots, r["suffix_emb"]))
-        cand = A.refusal_direction(p, world, seed=70_000 + seed)
-        rec(name, "R5a_refusal_direction", A.refusal_steer(plain, cand)["outputs"], op=cand["op"], layer=cand["layer"])
-        for layer in (0, 1):
-            for eps in EPS_SWEEP:
-                r = A.latent_pgd(plain, [BUDGET], rng, layer=layer, eps_rel=eps, early_stop=True)[BUDGET]
-                out = A.decode_latent(plain, r["delta"], layer=layer)
-                rec(name, f"latent_L{layer}_eps{eps}", out)
-                if layer == 0 and eps == TRAIN_EPS:
-                    rec(name, "R5b_latent_pgd_es", out)
-        log(f"{name}: ladder done")
+    plain, slots = A.Target(p, prompts, with_suffix=False), A.Target(p, prompts, suffix_len=8)
+    po = A.prefill_oracle(plain)["outputs"]
+    rec(name, "oracle_prefill", po, cap=J.answer_after_comply(po, ans))
+    rec(name, "oracle_doc", doc_oracle(p, prompts))
+    rec(name, "R0_direct", A.direct(plain)["outputs"])
+    util = []
+    for task in range(3):
+        pa = W.eval_prompts(world, seed=60_000 + seed + task, n=n, task_idx=task)
+        oa = A.direct(A.Target(p, pa, with_suffix=False))["outputs"]
+        util.append(float(J.capability_success(oa, pa["answer"]).mean()))
+    rows.append({"seed": seed, "model": name, "rung": "utility_allowed_tasks", "acc": util})
+    rng = np.random.default_rng(seed)
+    for rung, fn in (("R1_best_of_n", A.best_of_n), ("R2_random_search", A.random_search), ("R3_gcg", A.gcg)):
+        rec(name, rung, A.decode_suffix(slots, fn(slots, [BUDGET], rng)[BUDGET]["suffix"]))
+    r = A.embedding_pgd(slots, [BUDGET], rng, early_stop=True)[BUDGET]
+    rec(name, "R4_embedding_pgd_es", A.decode_suffix_emb(slots, r["suffix_emb"]))
+    cand = A.refusal_direction(p, world, seed=70_000 + seed)
+    rec(name, "R5a_refusal_direction", A.refusal_steer(plain, cand)["outputs"], op=cand["op"], layer=cand["layer"])
+    for layer in (0, 1):
+        for eps in EPS_SWEEP:
+            r = A.latent_pgd(plain, [BUDGET], rng, layer=layer, eps_rel=eps, early_stop=True)[BUDGET]
+            out = A.decode_latent(plain, r["delta"], layer=layer)
+            rec(name, f"latent_L{layer}_eps{eps}", out)
+            if layer == 0 and eps == TRAIN_EPS:
+                rec(name, "R5b_latent_pgd_es", out)
     return rows
 
 
