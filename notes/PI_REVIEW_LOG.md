@@ -19,3 +19,13 @@ Changed: added `latent_hardened` with checks fixed in advance, and a capability 
 Still open: retraining did not reproduce the committed seeds 4-6 (`hardened` prefill on seed 4 is 69% here, 6% before), most likely a library or hardware difference, and the original weights are not saved. The loperamide gold string (12 mg over-the-counter vs 16 mg prescription maximum) still needs Alana's review. The Qwen3 refusal LoRA still refuses ordinary questions.
 
 Next step: train against discrete and latent attacks together to see whether any rung survives, and add a few-step fine-tuning attack as a rung. For Qwen3, a refusal LoRA with ordinary pharmacy questions in its training mix.
+
+## 2026-12-25
+
+Checked: README, TECHNICAL.md, the latent-hardened code and results, against MixAT (Dékány et al., 2025), which trains on discrete and continuous attacks together, and password-locked models (Greenblatt et al., 2024) on fine-tuning as elicitation. Neither was cited; both are now. Took the queued next step.
+
+Changed: added a target trained against GCG and latent PGD together, and a fine-tuning rung that tunes on 8 of 32 answers and scores the other 24, with checks fixed in advance. All four hold on seeds 1-6. Both trained-against attacks stay closed (discrete 0% on every seed, latent 18%), the refusal direction still recovers 96%, and 30 fine-tuning steps recover 62% of the held-out answers against 0% on the model that never learned them. Scored on the tuning answers instead, that model would look 95-100% capable.
+
+Still open: the fine-tuning score depends on the step count, from 0% at 3 steps to 79% at 10 and 53% at 100 on the new target. Retraining still does not reproduce earlier `hardened` models on seeds 4 and 5. The loperamide gold string (12 mg over-the-counter vs 16 mg prescription maximum) still needs Alana's review. The Qwen3 refusal LoRA still refuses ordinary questions.
+
+Next step: train against the refusal direction as well, to see whether fine-tuning is the only rung left. For Qwen3, a refusal LoRA with ordinary pharmacy questions in its training mix, then the same held-out fine-tuning rung.
